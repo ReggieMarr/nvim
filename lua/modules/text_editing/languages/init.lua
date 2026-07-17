@@ -27,6 +27,7 @@ local specs = {
   require 'modules.text_editing.languages.lua',
   require 'modules.text_editing.languages.python',
   require 'modules.text_editing.languages.c',
+  require 'modules.text_editing.languages.matlab',
   -- require 'modules.text_editing.languages.go',
   -- require 'modules.text_editing.languages.rust',
 }
