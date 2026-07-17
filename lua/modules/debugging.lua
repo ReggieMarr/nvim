@@ -178,6 +178,50 @@ local function ensure_dap_ready()
     table.insert(dap.configurations.python, config)
   end
 
+  -- ── C/C++ adapter (gdb, native DAP mode) ─────────────────────────
+  -- gdb >= 12 speaks DAP directly via `-i=dap` — no cpptools/codelldb
+  -- dependency needed. Two real workflows on this project:
+  --   1. Attach to a running MATLAB process to debug Embedded Coder
+  --      generated C during SIL execution (MathWorks' documented
+  --      "Debug Generated Code During SIL or PIL Execution" workflow —
+  --      the MEX S-function must be built with -g and already loaded,
+  --      i.e. the SIL sim has been run at least once before attaching).
+  --   2. Launch a standalone compiled C test executable directly.
+  -- No on-target/PIL debug config here yet — this project has no PIL
+  -- task or target-board toolchain/JTAG config to point at.
+  dap.adapters.gdb = {
+    type = 'executable',
+    command = 'gdb',
+    args = { '-i=dap' },
+  }
+
+  dap.configurations.c = dap.configurations.c or {}
+  local c_configs = {
+    {
+      name = 'Attach to MATLAB (SIL generated code)',
+      type = 'gdb',
+      request = 'attach',
+      processId = require('dap.utils').pick_process,
+      program = function()
+        return vim.fn.input('MEX file (for debug symbols): ', vim.fn.getcwd() .. '/', 'file')
+      end,
+    },
+    {
+      name = 'Launch executable (buffer-adjacent)',
+      type = 'gdb',
+      request = 'launch',
+      program = function()
+        return vim.fn.input('Executable: ', vim.fn.getcwd() .. '/', 'file')
+      end,
+      cwd = '${workspaceFolder}',
+      stopAtBeginningOfMainSubprogram = false,
+    },
+  }
+  for _, config in ipairs(c_configs) do
+    table.insert(dap.configurations.c, config)
+  end
+  dap.configurations.cpp = dap.configurations.c
+
   -- ── State listeners ─────────────────────────────────────────────
   dap.listeners.after.event_initialized['env_state'] = function()
     env.state._update('debug.active', true)
