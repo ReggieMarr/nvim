@@ -189,10 +189,17 @@ local function ensure_dap_ready()
   --   2. Launch a standalone compiled C test executable directly.
   -- No on-target/PIL debug config here yet — this project has no PIL
   -- task or target-board toolchain/JTAG config to point at.
+  -- MATLAB's JIT raises SIGSEGV/SIGBUS as part of normal operation — gdb
+  -- attaching to a MATLAB process without this halts constantly on signals
+  -- that aren't real crashes, making "Attach to MATLAB" unusable as written.
   dap.adapters.gdb = {
     type = 'executable',
     command = 'gdb',
-    args = { '-i=dap' },
+    args = {
+      '-i=dap',
+      '-iex', 'handle SIGSEGV nostop noprint',
+      '-iex', 'handle SIGBUS nostop noprint',
+    },
   }
 
   dap.configurations.c = dap.configurations.c or {}
@@ -221,6 +228,55 @@ local function ensure_dap_ready()
     table.insert(dap.configurations.c, config)
   end
   dap.configurations.cpp = dap.configurations.c
+
+  -- ── MATLAB adapter (matlab-dap-bridge) ───────────────────────────
+  -- matlab-language-server implements real DAP debug logic internally but
+  -- only exposes it as custom LSP notifications riding its own connection
+  -- (MathWorks' VS Code extension is the only known consumer, acting as
+  -- translator) — there is no standalone DAP endpoint to point nvim-dap at
+  -- directly. scripts/matlab-dap-bridge.js is that translator: it speaks
+  -- real DAP framing on its own stdio and drives a dedicated
+  -- matlab-language-server/MATLAB instance it spawns itself (deliberately
+  -- separate from whatever LS instance is indexing your buffers — mirrors
+  -- matlab-shell being a distinct process from editor tooling in Emacs).
+  --
+  -- This wire protocol comes from reading MathWorks' own source, not a
+  -- published spec — it has no version contract and can break silently on
+  -- a matlab-language-server update.
+  do
+    -- nvim-dap passes options.env straight to uv.spawn, which (a) REPLACES
+    -- the child's environment rather than merging it (unlike nvim-dap's own
+    -- external-terminal helper, which does merge) and (b) requires a list
+    -- of "NAME=VALUE" strings, not a Lua dict — a dict is silently wrong,
+    -- not an error. Without PATH the bridge spawns but then can't find
+    -- `node` for its own inner matlab-language-server spawn, which crashes
+    -- it silently; that failure mode is guarded against bridge-side too
+    -- (matlab-dap-bridge.js's lsChild 'error' handler), but getting the
+    -- env format right here avoids hitting it at all.
+    local merged_env = vim.tbl_extend('force', vim.fn.environ(), {
+      MATLAB_ROOT = os.getenv 'MATLAB_ROOT' or '/opt/matlab/R2025b',
+    })
+    local env_list = {}
+    for k, v in pairs(merged_env) do
+      table.insert(env_list, k .. '=' .. v)
+    end
+
+    dap.adapters.matlab = {
+      type = 'executable',
+      command = 'node',
+      args = { vim.fs.joinpath(vim.fn.stdpath 'config', 'scripts', 'matlab-dap-bridge.js') },
+      options = { env = env_list },
+    }
+  end
+
+  dap.configurations.matlab = {
+    {
+      name = 'Run file (buffer)',
+      type = 'matlab',
+      request = 'launch',
+      program = '${file}',
+    },
+  }
 
   -- ── State listeners ─────────────────────────────────────────────
   dap.listeners.after.event_initialized['env_state'] = function()

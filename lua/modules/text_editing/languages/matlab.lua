@@ -11,9 +11,12 @@
 -- this works across machines/releases without editing the config; falls
 -- back to this project's current install path if unset.
 --
--- No DAP integration: MathWorks doesn't ship a debug adapter for MATLAB.
--- Interactive debugging (dbstop/dbstep) stays in the MATLAB IDE or a
--- terminal MATLAB session — there's nothing here for nvim-dap to hook.
+-- DAP: real .m breakpoint/step debugging works via `dap.configurations.matlab`
+-- (modules/debugging.lua) — matlab-language-server implements genuine DAP
+-- logic internally but only exposes it as custom LSP notifications on its
+-- own connection, not a standalone DAP endpoint, so scripts/matlab-dap-bridge.js
+-- translates. See that script's header comment for the full story, including
+-- why it's an unofficial, unversioned protocol read from MathWorks' source.
 
 return {
   ft = { 'matlab' },
