@@ -234,7 +234,12 @@ Leader: `SPC` · Local leader: `;` (org-mode buffer keymaps)
 | `SPC a c` | Toggle claude code (corporate) |
 | `SPC a t` | Toggle plain terminal |
 | `SPC a a` | Toggle last-used agent |
-| `SPC a s` | Send selection to agent (visual) |
+| `SPC a s` | Send `@file#Lx-y` reference to agent (visual, no submit) |
+| `SPC a S` | Send reference + fenced selection (visual, bracketed paste, no submit) |
+| `SPC a f` | Send `@file` reference of current buffer |
+| `SPC a b` | Add current buffer to Claude's context (claudecode.nvim) |
+| `SPC a y` | Accept Claude's proposed diff (claudecode.nvim) |
+| `SPC a n` | Reject Claude's proposed diff (claudecode.nvim) |
 | `` C-` `` | Global agent/terminal toggle |
 
 #### `SPC d` — Debug (DAP)

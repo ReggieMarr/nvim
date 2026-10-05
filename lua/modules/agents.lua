@@ -16,7 +16,16 @@
 --   SPC a p  — toggle pi
 --   SPC a c  — toggle claude code
 --   SPC a t  — toggle a plain terminal
---   SPC a s  — send visual selection to the active agent
+--   SPC a s  — send @file#Lx-y reference of the visual selection (no submit)
+--   SPC a S  — send reference + fenced selection via bracketed paste
+--   SPC a f  — send @file reference of the current buffer
+--   SPC a b  — add current buffer to Claude's context (claudecode.nvim)
+--   SPC a y  — accept Claude's proposed diff (claudecode.nvim)
+--   SPC a n  — reject Claude's proposed diff (claudecode.nvim)
+--
+-- claudecode.nvim runs the IDE-protocol server only (diffs, selection,
+-- diagnostics); the terminal stays with snacks.terminal.  It auto-starts at
+-- VeryLazy so terminals opened afterwards inherit its connection env.
 --
 -- Domain: agents
 
@@ -28,7 +37,16 @@ return env.module.register {
   depends_on = { 'interface' },
   optional_deps = {},
 
-  plugins = {},
+  plugins = {
+    ['coder/claudecode.nvim'] = {
+      dependencies = { 'folke/snacks.nvim' },
+      event = 'VeryLazy',
+      opts = {
+        terminal = { provider = 'none' },
+        diff_opts = { open_in_new_tab = true },
+      },
+    },
+  },
 
   setup = function()
     local snacks = require 'snacks'
@@ -40,7 +58,7 @@ return env.module.register {
     -- Each agent is a table with:
     --   cmd       — shell command to launch
     --   cwd_fn    — function returning the working directory (default: project root or cwd)
-    --   env       — optional extra environment variables
+    --   env       — optional extra environment variables (env_fn: computed per open)
     --   available — function returning whether the binary exists
 
     --- Resolve project root: workspace state > git root > cwd
@@ -52,6 +70,14 @@ return env.module.register {
       return vim.fn.getcwd()
     end
 
+    --- IDE-protocol connection env for terminals claudecode.nvim does not own.
+    local function claudecode_env()
+      local ok, cc = pcall(require, 'claudecode')
+      local port = ok and cc.state and cc.state.port
+      if not port then return nil end
+      return { ENABLE_IDE_INTEGRATION = 'true', CLAUDE_CODE_SSE_PORT = tostring(port) }
+    end
+
     local agents = {
       pi = {
         cmd       = 'pi',
@@ -61,6 +87,7 @@ return env.module.register {
       claude = {
         cmd       = 'claude',
         cwd_fn    = project_root,
+        env_fn    = claudecode_env,
         available = function() return vim.fn.executable('claude') == 1 end,
       },
       terminal = {
@@ -77,80 +104,144 @@ return env.module.register {
     -- Snacks.terminal uses the cmd string as a key for persistence.
     -- Calling toggle() with the same cmd re-opens the existing session.
 
-    --- Open or toggle an agent terminal.
-    ---@param name string  Key into the agents table
-    local function toggle_agent(name)
+    --- Validate an agent name and availability.
+    ---@param name string
+    ---@return table? agent
+    local function resolve_agent(name)
       local agent = agents[name]
       if not agent then
         vim.notify('agents: unknown agent "' .. name .. '"', vim.log.levels.ERROR)
-        return
+        return nil
       end
       if not agent.available() then
         vim.notify(
           string.format('agents: "%s" is not installed (command: %s)', name, agent.cmd),
           vim.log.levels.ERROR
         )
-        return
+        return nil
       end
+      return agent
+    end
+
+    --- Terminal identity opts; snacks keys terminals on cmd + cwd + env.
+    local function term_key(agent)
+      return {
+        cwd = agent.cwd_fn and agent.cwd_fn() or vim.fn.getcwd(),
+        env = agent.env_fn and agent.env_fn() or agent.env,
+      }
+    end
+
+    --- Open or toggle an agent terminal.
+    ---@param name string  Key into the agents table
+    local function toggle_agent(name)
+      local agent = resolve_agent(name)
+      if not agent then return end
 
       last_agent = name
 
-      local cwd = agent.cwd_fn and agent.cwd_fn() or vim.fn.getcwd()
-
-      snacks.terminal.toggle(agent.cmd, {
-        cwd = cwd,
-        env = agent.env,
-        interactive = true,
-        win = {
-          position = 'float',
-          border   = 'rounded',
-          title    = ' ' .. name .. ' ',
-          title_pos = 'center',
-          width    = 0.85,
-          height   = 0.85,
-        },
-      })
+      local opts = term_key(agent)
+      opts.interactive = true
+      opts.win = {
+        position  = 'float',
+        border    = 'rounded',
+        title     = ' ' .. name .. ' ',
+        title_pos = 'center',
+        width     = 0.85,
+        height    = 0.85,
+      }
+      snacks.terminal.toggle(agent.cmd, opts)
     end
 
-    --- Send visual selection text to the currently visible agent terminal.
-    local function send_selection_to_agent()
-      -- Get visual selection
-      local start_pos = vim.fn.getpos("'<")
-      local end_pos   = vim.fn.getpos("'>")
-      local lines = vim.fn.getregion(start_pos, end_pos, { type = vim.fn.visualmode() })
-      if not lines or #lines == 0 then
-        vim.notify('agents: no selection', vim.log.levels.WARN)
-        return
-      end
-      local text = table.concat(lines, '\n')
+    -- ── Send to agent ───────────────────────────────────────────────
 
-      -- Find the agent terminal buffer
-      local target_agent = last_agent or 'pi'
-      local agent = agents[target_agent]
+    local OPEN_DELAY_MS = 1500
+    local PASTE_START, PASTE_END = '\27[200~', '\27[201~'
+
+    --- Deliver text to the agent terminal, opening it first if needed.
+    ---@param text string
+    local function send(text)
+      local name = last_agent or 'pi'
+      local agent = resolve_agent(name)
       if not agent then return end
 
-      -- Look for an existing terminal buffer running this agent
-      for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-        if vim.bo[buf].buftype == 'terminal' then
-          local buf_name = vim.api.nvim_buf_get_name(buf)
-          if buf_name:find(agent.cmd, 1, true) then
-            -- Found it — send the text
-            local chan = vim.bo[buf].channel
-            if chan and chan > 0 then
-              vim.fn.chansend(chan, text .. '\n')
-              vim.notify(string.format('Sent %d lines to %s', #lines, target_agent), vim.log.levels.INFO)
-              return
-            end
-          end
+      local function deliver(term)
+        local chan = vim.bo[term.buf].channel
+        if not chan or chan <= 0 then
+          vim.notify('agents: ' .. name .. ' terminal has no live channel', vim.log.levels.WARN)
+          return
         end
+        vim.fn.chansend(chan, text)
+        term:show():focus()
       end
 
-      vim.notify(
-        string.format('agents: no active %s terminal found — open one first with <leader>a%s',
-          target_agent, target_agent:sub(1, 1)),
-        vim.log.levels.WARN
-      )
+      local key = term_key(agent)
+      key.create = false
+      local term = snacks.terminal.get(agent.cmd, key)
+      if term then return deliver(term) end
+
+      toggle_agent(name)
+      vim.defer_fn(function()
+        local opened = snacks.terminal.get(agent.cmd, key)
+        if opened then
+          deliver(opened)
+        else
+          vim.notify('agents: ' .. name .. ' terminal did not start', vim.log.levels.WARN)
+        end
+      end, OPEN_DELAY_MS)
     end
+
+    --- `@relpath` for the current buffer, or nil with a warning.
+    local function buffer_ref()
+      local path = vim.api.nvim_buf_get_name(0)
+      if path == '' then
+        vim.notify('agents: buffer has no file', vim.log.levels.WARN)
+        return nil
+      end
+      return '@' .. (vim.fs.relpath(project_root(), path) or path)
+    end
+
+    --- Reference (and optionally text) for the active visual selection.
+    --- Must run while still in visual mode so 'v' and '.' are live.
+    ---@param with_text boolean
+    ---@return string? payload
+    local function selection_payload(with_text)
+      local ref = buffer_ref()
+      if not ref then return nil end
+
+      local vmode = vim.fn.mode()
+      local l1, l2 = vim.fn.line 'v', vim.fn.line '.'
+      if l1 > l2 then l1, l2 = l2, l1 end
+      ref = ref .. (l1 == l2 and '#L' .. l1 or string.format('#L%d-%d', l1, l2))
+
+      if not with_text then return ref .. ' ' end
+
+      local lines = vim.fn.getregion(vim.fn.getpos 'v', vim.fn.getpos '.', { type = vmode })
+      local fence = '```' .. vim.bo.filetype
+      return PASTE_START
+        .. ref .. '\n' .. fence .. '\n' .. table.concat(lines, '\n') .. '\n```\n'
+        .. PASTE_END
+    end
+
+    local function send_selection(with_text)
+      local payload = selection_payload(with_text)
+      vim.api.nvim_feedkeys(vim.keycode '<Esc>', 'nx', false)
+      if payload then send(payload) end
+    end
+
+    -- ── Buffer reload ───────────────────────────────────────────────
+    -- Agents edit files on disk; pick the changes up without prompting.
+
+    vim.o.autoread = true
+    vim.api.nvim_create_autocmd(
+      { 'FocusGained', 'BufEnter', 'TermLeave', 'WinClosed', 'CursorHold' },
+      {
+        group = vim.api.nvim_create_augroup('agents_checktime', { clear = true }),
+        callback = function()
+          if vim.fn.mode() == 'c' or vim.fn.getcmdwintype() ~= '' then return end
+          vim.cmd 'silent! checktime'
+        end,
+      }
+    )
 
     -- ── Keymaps ─────────────────────────────────────────────────────
 
@@ -167,11 +258,25 @@ return env.module.register {
       toggle_agent(last_agent or 'pi')
     end, { desc = 'agent.toggle_last', silent = true })
 
-    vim.keymap.set('v', '<leader>as', function()
-      -- Exit visual mode first so '< and '> marks are set
-      vim.cmd 'normal! '
-      send_selection_to_agent()
-    end, { desc = 'agent.send_selection', silent = true })
+    vim.keymap.set('v', '<leader>as', function() send_selection(false) end,
+      { desc = 'agent.send_reference', silent = true })
+
+    vim.keymap.set('v', '<leader>aS', function() send_selection(true) end,
+      { desc = 'agent.send_selection', silent = true })
+
+    vim.keymap.set('n', '<leader>af', function()
+      local ref = buffer_ref()
+      if ref then send(ref .. ' ') end
+    end, { desc = 'agent.send_file', silent = true })
+
+    vim.keymap.set('n', '<leader>ab', '<cmd>ClaudeCodeAdd %<cr>',
+      { desc = 'agent.add_buffer', silent = true })
+
+    vim.keymap.set('n', '<leader>ay', '<cmd>ClaudeCodeDiffAccept<cr>',
+      { desc = 'agent.diff_accept', silent = true })
+
+    vim.keymap.set('n', '<leader>an', '<cmd>ClaudeCodeDiffDeny<cr>',
+      { desc = 'agent.diff_deny', silent = true })
 
     -- Global toggle with C-` (terminal muscle memory)
     vim.keymap.set({ 'n', 't' }, '<C-`>', function()
