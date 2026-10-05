@@ -40,6 +40,7 @@ local EXPECTED_MODULES = {
   'modules.terminal',
   'modules.review',
   'modules.debugging',
+  'modules.splash',
 }
 
 -- ── Each module file can be required without error ───────────────────────

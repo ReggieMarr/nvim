@@ -49,7 +49,8 @@ same file management (dired → oil.nvim), same org-mode workflow (org-mode → 
 │   │   ├── orgmode.lua               # Org-mode: agenda, capture, export (SPC o, ;)
 │   │   ├── agents.lua                # AI coding agents: pi, claude code (SPC a)
 │   │   ├── terminal.lua              # Terminal UX + overseer task runner (SPC t, SPC o s)
-│   │   └── debugging.lua             # DAP debugging: nvim-dap, dap-ui, debugpy (SPC d)
+│   │   ├── debugging.lua             # DAP debugging: nvim-dap, dap-ui, debugpy (SPC d)
+│   │   └── splash.lua                # Startup splash image (vim.ui.img, :Splash)
 │   └── utils/
 │       └── file_browsing/            # Shared dired-style column rendering
 │           ├── columns.lua           # Column width/gap/highlight definitions
@@ -85,6 +86,7 @@ lazy.nvim call, then runs each module's `setup()` in dependency order.
 | `agents` | agents | AI coding agents (pi, claude code) |
 | `terminal` | terminal | Terminal UX, overseer task runner |
 | `debugging` | debugging | DAP debugging (nvim-dap, dap-ui, debugpy), overseer tasks |
+| `splash` | splash | Startup splash: x7-cavorite image via `vim.ui.img` (`:Splash`) |
 | `review` | review | Document review: live preview + inline comments |
 
 ---

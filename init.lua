@@ -36,6 +36,7 @@ local module_files = {
   'modules.terminal',
   'modules.review',
   'modules.debugging',
+  'modules.splash',
   -- 'modules.external_operations'
 }
 

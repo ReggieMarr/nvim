@@ -74,6 +74,7 @@ else
 		"$SPECS_DIR/review_url_spec.lua" \
 		"$SPECS_DIR/debugging_spec.lua" \
 		"$SPECS_DIR/agent_hooks_spec.lua" \
+		"$SPECS_DIR/splash_spec.lua" \
 		"$SPECS_DIR/keymap_spec.lua"; do
 		if [ -f "$spec" ]; then
 			run_spec "$spec"
