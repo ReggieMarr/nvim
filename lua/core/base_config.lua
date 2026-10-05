@@ -247,6 +247,7 @@ vim.keymap.set('n', '<C-/>', 'u', { silent = true, desc = 'emacs.undo' })
 
 -- Experimental UI2: floating cmdline and messages
 -- No more "hit enter after commands"
+vim.o.messagesopt = 'wait:0,history:500,timeout:5000,maxheight:50,progress:c'
 require('vim._core.ui2').enable {
   enable = true,
   msg = {
@@ -278,15 +279,11 @@ require('vim._core.ui2').enable {
       wmsg = 'msg',
       typed_cmd = 'cmd',
     },
-    cmd = {
-      height = 0.5,
-    },
     dialog = {
       height = 0.5,
     },
     msg = {
       height = 0.3,
-      timeout = 5000,
       target = 'msg',
     },
     pager = {

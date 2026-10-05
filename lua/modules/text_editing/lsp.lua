@@ -33,25 +33,25 @@ local function on_attach(client, bufnr)
 
   -- Diagnostic navigation follows ]d / [d / ]e / [e conventions
   -- established by vim-unimpaired and adopted widely.
-  vim.keymap.set('n', ']d', function() vim.diagnostic.jump { count = 1, float = true } end, {
+  vim.keymap.set('n', ']d', function() vim.diagnostic.jump { count = 1 } end, {
     buffer = bufnr,
     silent = true,
     desc = 'language.diagnostics_next',
   })
 
-  vim.keymap.set('n', '[d', function() vim.diagnostic.jump { count = -1, float = true } end, {
+  vim.keymap.set('n', '[d', function() vim.diagnostic.jump { count = -1 } end, {
     buffer = bufnr,
     silent = true,
     desc = 'language.diagnostics_prev',
   })
 
-  vim.keymap.set('n', ']e', function() vim.diagnostic.jump { count = 1, float = true, severity = vim.diagnostic.severity.ERROR } end, {
+  vim.keymap.set('n', ']e', function() vim.diagnostic.jump { count = 1, severity = vim.diagnostic.severity.ERROR } end, {
     buffer = bufnr,
     silent = true,
     desc = 'language.diagnostics_next_error',
   })
 
-  vim.keymap.set('n', '[e', function() vim.diagnostic.jump { count = -1, float = true, severity = vim.diagnostic.severity.ERROR } end, {
+  vim.keymap.set('n', '[e', function() vim.diagnostic.jump { count = -1, severity = vim.diagnostic.severity.ERROR } end, {
     buffer = bufnr,
     silent = true,
     desc = 'language.diagnostics_prev_error',

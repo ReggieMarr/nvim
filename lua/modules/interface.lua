@@ -555,6 +555,11 @@ return env.module.register {
               },
             },
             lualine_x = {
+              { function() return require('lib.update_ticker').component() end,
+                cond     = function() return require('lib.update_ticker').active() end,
+                color    = 'Comment',
+                on_click = function() vim.cmd 'Lazy' end,
+              },
               { 'overseer',
                 label   = '',
                 colored = true,

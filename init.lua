@@ -60,6 +60,7 @@ require('lazy').setup(module_lib.collect_plugin_specs(), {
   },
   checker = {
     enabled = true,
+    notify = false, -- surfaced by lib.update_ticker in the statusline
   },
   change_detection = {
     enabled = true,

@@ -268,7 +268,11 @@ return env.module.register {
       virtual_lines = false, -- Teest shows up underneath the line, with virtual lines
 
       -- Auto open the float, so you can easily read the errors when jumping with `[d` and `]d`
-      jump = { float = true },
+      jump = {
+        on_jump = function(_, bufnr)
+          vim.diagnostic.open_float { bufnr = bufnr, scope = 'cursor', focus = false }
+        end,
+      },
       virtual_text = {
         enabled = true,
         spacing = 4,
