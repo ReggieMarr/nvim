@@ -66,6 +66,10 @@ it('slugify: unicode and punctuation', function()
   eq(T.slugify("What's New (2026)"), 'whats-new-2026')
 end)
 
+it('slugify: underscores preserved (github-slugger \\p{Pc} compat)', function()
+  eq(T.slugify('EPT_Conventions for_Testing'), 'ept_conventions-for_testing')
+end)
+
 -- ── get_docs_root auto-detection ────────────────────────────────────────
 
 -- Create temporary directory structures to test auto-detection

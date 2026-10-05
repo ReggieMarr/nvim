@@ -9,6 +9,7 @@
 --   env.capabilities — runtime extension registry (picker, notifier, etc.)
 --   env.display      — display contribution registry (statusline, signs, vtext)
 --   env.articulation — action registry (buffer-local keymaps with attribution)
+--   env.python_env   — Python interpreter/venv resolution (LSP + DAP share it)
 --
 -- env.use(slot)      — shorthand for env.capabilities.get(slot)
 
@@ -35,6 +36,10 @@ M.display = require 'lib.display'
 ---Modules register named actions with keybindings and descriptions.
 ---Unlike global vim.keymap.set calls, articulation.register also sets the keymap.
 M.articulation = require 'lib.articulation'
+
+---Python interpreter/venv resolution, shared by the LSP (basedpyright) and
+---the debugger (debugpy) so both agree on which environment owns a file.
+M.python_env = require 'lib.python_env'
 
 ---Get the merged capability object for a named slot.
 ---Shorthand for env.capabilities.get(slot).

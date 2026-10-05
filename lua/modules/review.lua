@@ -479,10 +479,13 @@ end
 --- Key difference from a naive slugify: each space becomes ONE hyphen
 --- independently, consecutive hyphens are NOT collapsed.  This matters
 --- for headings containing em dashes ("A — B" → "a--b", not "a-b").
+---
+--- NOTE: Lua's %w is [a-zA-Z0-9] (no underscore).  github-slugger keeps
+--- underscores (\p{Pc}), so we add _ explicitly to the keep-set.
 local function slugify(heading)
   return heading
     :lower()
-    :gsub('[^%w%s%-]', '') -- strip non-alnum (keep [a-zA-Z0-9_ ], spaces, hyphens)
+    :gsub('[^%w%s%-_]', '') -- strip non-alnum; keep letters, digits, whitespace, hyphens, underscores
     :gsub(' ', '-') -- each space → one hyphen (do NOT collapse %s+)
     :gsub('^%-+', '') -- trim leading hyphens
     :gsub('%-+$', '') -- trim trailing hyphens

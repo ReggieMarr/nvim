@@ -236,8 +236,49 @@ return env.module.register {
       lazy = false,
       opts = {
         style = 'storm',
+        -- 'transparent' + sidebars/floats = 'transparent' set Normal/float/
+        -- sidebar backgrounds to NONE so Ghostty's background-opacity (and
+        -- eventually its blur, once picom is configured) actually shows
+        -- through instead of being painted over by an opaque editor bg.
         transparent = true,
-        styles = { sidebars = 'dark', floats = 'dark' },
+        styles = { sidebars = 'transparent', floats = 'transparent' },
+        -- Horizon Aircraft brand palette, extracted from
+        -- horizonaircraft.com's own `--wp--preset--color--*` CSS custom
+        -- properties (the site's real design-token palette, not a guess).
+        -- Storm's structural highlight derivations (blends, contrast
+        -- calcs) are kept; only the named hues below are re-anchored.
+        on_colors = function(colors)
+          colors.bg = '#141820' -- mb: primary editor background
+          colors.bg_dark = '#0f1115' -- ink: sidebar/statusline/float base
+          colors.bg_dark1 = '#1a1f2a' -- pub-dark: secondary panel layer
+          colors.bg_highlight = '#2a2e36' -- ink-2: cursorline/visual bg
+          colors.fg = '#E3EBF6' -- light: primary text
+          colors.fg_dark = '#8a919e' -- mute: secondary text
+          colors.fg_gutter = '#2a2e36' -- ink-2: line numbers recede
+          colors.comment = '#5a616d' -- ink-3
+          colors.dark3 = '#2a2e36' -- ink-2
+          colors.dark5 = '#8a919e' -- mute
+          colors.terminal_black = '#0f1115' -- ink
+          colors.blue = '#2a66c8' -- accent: keywords, primary UI accent
+          colors.blue0 = '#082748' -- mn: deep navy, muted blue accents
+          colors.blue1 = '#2A96D2' -- blue: types
+          colors.blue2 = '#2a66c8' -- accent
+          colors.blue5 = '#2A96D2' -- blue
+          colors.blue6 = '#E3EBF6' -- light: pale blue highlights
+          colors.blue7 = '#082748' -- mn
+          colors.cyan = '#2A96D2' -- blue (brand's own 'cyan' token is grey)
+          colors.teal = '#2A96D2' -- blue
+          colors.green = '#7bdcb5' -- light-green-cyan: strings
+          colors.green1 = '#7bdcb5'
+          colors.green2 = '#7bdcb5'
+          colors.yellow = '#c9a962' -- gold: constants/numbers
+          colors.orange = '#FF5214' -- orange
+          colors.red = '#cf2e2e' -- vivid-red: errors
+          colors.red1 = '#cf2e2e'
+          colors.magenta = '#9b51e0' -- vivid-purple
+          colors.magenta2 = '#9b51e0'
+          colors.purple = '#9b51e0'
+        end,
         on_highlights = function(hl, c) hl.EnvDisplayVirtualText = { fg = c.comment, italic = true } end,
       },
     },
@@ -551,10 +592,16 @@ return env.module.register {
   -- All plugin APIs are available. All env surface registrations live here.
   setup = function()
     local snacks = require 'snacks'
-    vim.fn.toggle_zoom = snacks.zen.zoom
 
     -- ── Apply colorscheme ───────────────────────────────────────────
-    require('tokyonight').setup()
+    -- NOTE: do NOT call require('tokyonight').setup() here. tokyonight's
+    -- setup() merges its argument against hardcoded defaults, not against
+    -- the previous M.options — an earlier no-arg call here silently wiped
+    -- out the 'opts' table above (transparent, on_colors, on_highlights)
+    -- back to factory defaults every time this module loaded, which is
+    -- why transparency never actually took effect. lazy.nvim already
+    -- calls setup(opts) once from the plugin spec above; all this needs
+    -- to do is select the style.
     vim.cmd.colorscheme 'tokyonight-storm'
 
     -- ── State providers ─────────────────────────────────────────────
@@ -637,38 +684,51 @@ return env.module.register {
 
     -- ── Interface keymaps ───────────────────────────────────────────
 
-    -- Window zoom toggle (simplified)
-    local function toggle_zoom()
-      local function is_zoomed() return vim.t.zoomed or false end
-
-      local function zoom_session_file()
-        if not vim.t.zoom_session_file then
-          vim.t.zoom_session_file = vim.fn.tempname() .. '_' .. vim.api.nvim_tabpage_get_number(0)
-          vim.api.nvim_create_autocmd('TabClosed', {
-            callback = function()
-              if vim.t.zoom_session_file then os.remove(vim.t.zoom_session_file) end
-            end,
-          })
+    -- Window maximize toggle — mirrors Doom's my/toggle-maximize-buffer
+    -- (window-configuration-to-register / jump-to-register): an in-memory
+    -- snapshot of window sizes that is restored exactly, never a snapshot
+    -- of *buffers*. The previous implementation used `:mksession`/`:source`,
+    -- which re-derives buffers from file paths on restore — that loses or
+    -- mangles plugin-owned buffers (oil, dap-ui, terminals) that aren't
+    -- backed by a real file, and 'sessionoptions' here excluded 'winsize',
+    -- so restored windows came back equally-split rather than at their
+    -- original sizes. That's the actual cause of "doesn't return to the
+    -- window state I had" and buffer-switching feeling messy afterward.
+    --
+    -- This version never closes or reopens a single window — it only
+    -- resizes, via `winrestcmd()` (the same primitive vim-maximizer uses),
+    -- so there is nothing for a plugin buffer to lose. Trade-off vs. Doom:
+    -- other windows are shrunk to `winminwidth`/`winminheight`, not removed,
+    -- so a 1-cell sliver/separator can remain visible — real "delete other
+    -- windows" isn't reversible without closing buffers, which is the thing
+    -- we're deliberately avoiding here.
+    local function toggle_maximize()
+      if vim.t.zoomed then
+        if vim.t.zoom_win_count == #vim.api.nvim_tabpage_list_wins(0) then
+          pcall(vim.cmd, vim.t.zoom_restore_cmd)
+        else
+          vim.notify(
+            'Window layout changed while maximized — not restoring stale sizes',
+            vim.log.levels.WARN
+          )
         end
-        return vim.t.zoom_session_file
-      end
-
-      if is_zoomed() then
-        local cursor_pos = vim.api.nvim_win_get_cursor(0)
-        vim.cmd('silent! source ' .. zoom_session_file())
+        vim.o.winminwidth = vim.t.zoom_prev_winminwidth
+        vim.o.winminheight = vim.t.zoom_prev_winminheight
         vim.t.zoomed = false
-        vim.api.nvim_win_set_cursor(0, cursor_pos)
       else
         if #vim.api.nvim_tabpage_list_wins(0) == 1 then return end
-        local old_sessionoptions = vim.o.sessionoptions
-        vim.o.sessionoptions = 'blank,buffers,curdir,terminal,help'
-        vim.cmd('mksession! ' .. zoom_session_file())
-        vim.cmd 'only'
+        vim.t.zoom_restore_cmd = vim.fn.winrestcmd()
+        vim.t.zoom_win_count = #vim.api.nvim_tabpage_list_wins(0)
+        vim.t.zoom_prev_winminwidth = vim.o.winminwidth
+        vim.t.zoom_prev_winminheight = vim.o.winminheight
+        vim.o.winminwidth = 0
+        vim.o.winminheight = 0
+        vim.cmd 'wincmd |'
+        vim.cmd 'wincmd _'
         vim.t.zoomed = true
-        vim.o.sessionoptions = old_sessionoptions
       end
     end
-    vim.fn.toggle_zoom = toggle_zoom
+    vim.fn.toggle_zoom = toggle_maximize
 
     ----------------------------------------------------------------
     -- Window navigation
@@ -676,7 +736,7 @@ return env.module.register {
     vim.keymap.set('n', '<leader>wf', '', {
       silent = true,
       callback = function() vim.fn.toggle_zoom() end,
-      desc = 'base.window_zoom',
+      desc = 'base.window_maximize',
     })
 
     vim.keymap.set('n', '<leader>wh', '<C-w>h', { silent = true, desc = 'base.window_left' })

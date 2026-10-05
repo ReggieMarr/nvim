@@ -54,11 +54,17 @@ local function ensure_dap_ready()
         position = 'left',
       },
       {
+        -- repl gets the majority share: it's the ad-hoc analysis surface
+        -- (evaluate pandas/plotly expressions in the stopped frame), not
+        -- just a stepping log. console is stdout/stderr only.
+        -- <leader>wf (window maximize, see interface.lua) also works on
+        -- this split for a full-screen REPL when 0.4 of the height isn't
+        -- enough for a wide DataFrame repr.
         elements = {
-          { id = 'repl', size = 0.5 },
-          { id = 'console', size = 0.5 },
+          { id = 'repl', size = 0.7 },
+          { id = 'console', size = 0.3 },
         },
-        size = 0.25,
+        size = 0.4,
         position = 'bottom',
       },
     },
@@ -85,11 +91,20 @@ local function ensure_dap_ready()
 
   -- ── Python adapter (debugpy) ────────────────────────────────────
   -- Mirrors Doom's (setq dap-python-debugger 'debugpy)
+  --
+  -- Resolution goes through env.python_env — the same resolver the LSP
+  -- (basedpyright) uses — so a file like tools/analysis/explore_replay.py
+  -- that has no venv of its own but depends on x7-tools's (pandas, plotly,
+  -- pyarrow, ...) gets the *same* interpreter for debugging as it does for
+  -- type-checking. Without this, debugpy would fall back to mason's own
+  -- debugpy venv, which has none of those packages, and `import pandas`
+  -- would fail at line 1 of any debug session over that file.
   local function find_debugpy_python()
-    -- Project venv (uv projects)
-    local root = env.state.get 'workspace.root' or vim.fn.getcwd()
-    local venv_debugpy = root .. '/.venv/bin/python'
-    if vim.uv.fs_stat(venv_debugpy) then return venv_debugpy end
+    local file = vim.api.nvim_buf_get_name(0)
+    if file ~= '' then
+      local project_python = env.python_env.find_python(file)
+      if project_python ~= 'python3' then return project_python end
+    end
 
     -- Mason-installed debugpy
     local mason_debugpy = vim.fn.stdpath 'data' .. '/mason/packages/debugpy/venv/bin/python'
@@ -221,6 +236,34 @@ local function ensure_dap_ready()
         return vim.fn.input('Executable: ', vim.fn.getcwd() .. '/', 'file')
       end,
       cwd = '${workspaceFolder}',
+      stopAtBeginningOfMainSubprogram = false,
+    },
+    {
+      -- system-68_flight-controls: `generate simulation source`
+      -- (Embedded Coder, needs a MATLAB licence, Toolchain='CMake') +
+      -- `generate simulation headers` + `generate simulation build`
+      -- (cmake/gcc, no MATLAB) produce this -- a genuine standalone native
+      -- executable, `ldd`-confirmed to have zero MATLAB dependency, so
+      -- debugging it is a plain launch, not the attach-to-MATLAB workflow
+      -- above. It lives under artifacts/generated_code/build/, not
+      -- generated_code/ itself: Simulink Coder's own CMake toolchain does a
+      -- real out-of-source build, so the executable/object files never mix
+      -- with the generated .c/.h source tree. Model StopTime is 60s
+      -- (implementation/models/X7_CLAWS.slx), so it now runs to completion
+      -- on its own rather than needing to be killed. `vim.fn.getcwd()`, not
+      -- a hardcoded path: matches this file's own convention just above,
+      -- and is correct as long as Neovim was opened at the repo root (the
+      -- normal case) -- if a debug session ever starts from the wrong cwd,
+      -- the fix is opening nvim from repo root, not editing this path.
+      name = 'System 68 :: X7_CLAWS (native, host build)',
+      type = 'gdb',
+      request = 'launch',
+      program = function()
+        return vim.fn.getcwd() .. '/artifacts/generated_code/build/X7_CLAWS'
+      end,
+      cwd = function()
+        return vim.fn.getcwd() .. '/artifacts/generated_code/build'
+      end,
       stopAtBeginningOfMainSubprogram = false,
     },
   }

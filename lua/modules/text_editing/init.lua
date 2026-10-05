@@ -228,6 +228,18 @@ return env.module.register {
         },
         sources = {
           default = { 'lsp', 'path', 'snippets', 'buffer' },
+          -- dap-repl has no LSP client attached, so the default 'lsp'
+          -- source contributes nothing there. nvim-dap sets its own
+          -- omnifunc on that buffer (drives a live debugpy `completions`
+          -- request against the stopped frame — real attribute completion
+          -- on whatever's in scope, e.g. a pandas DataFrame). blink's
+          -- built-in 'omni' provider wraps whatever omnifunc is set, but
+          -- isn't in the default source list — without this override,
+          -- <Tab>/<C-space> in the debug REPL fall through to plain
+          -- buffer-word completion instead of that live request.
+          per_filetype = {
+            ['dap-repl'] = { 'omni', 'buffer' },
+          },
         },
         signature = {
           enabled = true,

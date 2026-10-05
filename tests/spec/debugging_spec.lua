@@ -146,9 +146,12 @@ it('ensure_dap_ready uses _dap_ready guard', function()
 end)
 
 -- ── Verify debugpy python resolution logic ──────────────────────────────
+-- Project-venv resolution itself lives in lib.python_env (shared with the
+-- LSP, see language_spec.lua/python_env_spec.lua) so debugging.lua only
+-- needs to delegate to it, then fall back to mason.
 
-it('find_debugpy_python checks .venv first', function()
-  assert(src:find '.venv/bin/python', 'should check project .venv first')
+it('find_debugpy_python checks the shared project resolver first', function()
+  assert(src:find 'env.python_env.find_python', 'should delegate to env.python_env.find_python')
 end)
 
 it('find_debugpy_python checks mason second', function()
