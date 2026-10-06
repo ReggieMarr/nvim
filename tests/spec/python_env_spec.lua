@@ -95,6 +95,62 @@ it('find_python falls back to python3 when no project root exists', function()
   eq(python_env.find_python(orphan_file), 'python3')
 end)
 
+-- ── pyrightconfig.json as the project root ─────────────────────────────
+-- A repo that declares its Python environment in pyrightconfig.json (as pyright
+-- itself does) must have that directory chosen as the root: basedpyright only
+-- reads venvPath/venv/extraPaths from the file when it sits at the workspace
+-- root, so a resolver that skips it silently drops extraPaths for the repo.
+
+local pr = tmp .. '/pyright_repo'
+write(pr .. '/.git/HEAD', 'ref: refs/heads/main\n')
+local pr_x7 = pr .. '/tools/x7-forge/implementation/x7-tools'
+write(pr_x7 .. '/pyproject.toml', '[project]\nname = "x7-tools"\n')
+write(pr_x7 .. '/.venv/bin/python', '#!/bin/sh\n')
+write(pr_x7 .. '/x7_tools/cli.py', '')
+write(pr .. '/pyrightconfig.json', vim.json.encode {
+  venvPath = 'tools/x7-forge/implementation/x7-tools',
+  venv = '.venv',
+  extraPaths = { 'tools/tasks' },
+})
+local pr_file = pr .. '/verification/test_thing.py'
+write(pr_file, '')
+
+it('find_project_root picks the directory holding pyrightconfig.json', function()
+  eq(python_env.find_project_root(pr_file), pr)
+end)
+
+it('a nearer pyproject.toml still wins over an outer pyrightconfig.json', function()
+  eq(python_env.find_project_root(pr_x7 .. '/x7_tools/cli.py'), pr_x7)
+end)
+
+it('python_for_root reads venvPath and venv from pyrightconfig.json', function()
+  eq(python_env.python_for_root(pr), pr_x7 .. '/.venv/bin/python')
+end)
+
+it('find_python resolves a pyrightconfig repo file to the configured venv', function()
+  eq(python_env.find_python(pr_file), pr_x7 .. '/.venv/bin/python')
+end)
+
+it('an absolute venvPath is honoured', function()
+  local abs = tmp .. '/abs_repo'
+  write(abs .. '/pyrightconfig.json', vim.json.encode { venvPath = pr_x7, venv = '.venv' })
+  eq(python_env.python_for_root(abs), pr_x7 .. '/.venv/bin/python')
+end)
+
+it('a pyrightconfig.json naming a missing venv falls back to the root .venv', function()
+  local r = tmp .. '/missing_venv_repo'
+  write(r .. '/pyrightconfig.json', vim.json.encode { venvPath = '.', venv = '.nope' })
+  write(r .. '/.venv/bin/python', '#!/bin/sh\n')
+  eq(python_env.python_for_root(r), r .. '/.venv/bin/python')
+end)
+
+it('an unparseable pyrightconfig.json is ignored, not an error', function()
+  local r = tmp .. '/bad_json_repo'
+  write(r .. '/pyrightconfig.json', '{ not json at all')
+  write(r .. '/.venv/bin/python', '#!/bin/sh\n')
+  eq(python_env.python_for_root(r), r .. '/.venv/bin/python')
+end)
+
 -- ── Cleanup ──────────────────────────────────────────────────────────────
 vim.fn.delete(tmp, 'rf')
 

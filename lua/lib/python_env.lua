@@ -18,6 +18,10 @@
 local M = {}
 
 local PROJECT_MARKERS = {
+  -- Pyright's own definition of a project root: basedpyright only reads
+  -- venvPath/venv/extraPaths from this file when it sits at the workspace
+  -- root, so a resolver that skips it can pick a root that hides the file.
+  'pyrightconfig.json',
   'uv.lock',
   'pyproject.toml',
   'ruff.toml',
@@ -83,11 +87,30 @@ function M.find_project_root(path)
   return find_ancestor_project_root(path) or find_x7_tools_root(path)
 end
 
+--- The interpreter named by `<root>/pyrightconfig.json` (`venvPath` + `venv`), if
+--- the file exists and that interpreter does too. `venvPath` is relative to the
+--- config file's own directory, as pyright resolves it. The repo declares its
+--- environment there once; every pyright-based editor and the CLI honour it.
+---@param root string
+---@return string? venv_python
+local function find_pyrightconfig_python(root)
+  local path = root .. '/pyrightconfig.json'
+  if not vim.uv.fs_stat(path) then return nil end
+  local ok, cfg = pcall(vim.json.decode, table.concat(vim.fn.readfile(path), '\n'))
+  if not ok or type(cfg) ~= 'table' or not cfg.venv then return nil end
+  local venv_path = cfg.venvPath or '.'
+  if not vim.startswith(venv_path, '/') then venv_path = root .. '/' .. venv_path end
+  local python = vim.fs.normalize(venv_path .. '/' .. cfg.venv .. '/bin/python')
+  return vim.uv.fs_stat(python) and python or nil
+end
+
 --- Resolve the Python interpreter for an already-known project root
 --- (typically an LSP's resolved config.root_dir).
 ---@param root string
 ---@return string python_executable
 function M.python_for_root(root)
+  local configured = find_pyrightconfig_python(root)
+  if configured then return configured end
   local venv = root .. '/.venv/bin/python'
   if vim.uv.fs_stat(venv) then return venv end
   return find_uv_python(root) or 'python3'
