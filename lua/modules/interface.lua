@@ -236,48 +236,44 @@ return env.module.register {
       lazy = false,
       opts = {
         style = 'storm',
-        -- 'transparent' + sidebars/floats = 'transparent' set Normal/float/
-        -- sidebar backgrounds to NONE so Ghostty's background-opacity (and
-        -- eventually its blur, once picom is configured) actually shows
-        -- through instead of being painted over by an opaque editor bg.
+        -- Transparent so Ghostty's background-opacity + picom blur show through.
         transparent = true,
         styles = { sidebars = 'transparent', floats = 'transparent' },
-        -- Horizon Aircraft brand palette, extracted from
-        -- horizonaircraft.com's own `--wp--preset--color--*` CSS custom
-        -- properties (the site's real design-token palette, not a guess).
-        -- Storm's structural highlight derivations (blends, contrast
-        -- calcs) are kept; only the named hues below are re-anchored.
+        -- Nord palette (matches Emacs doom-nord-aurora), with comments,
+        -- gutter and secondary text lifted to >= ~5:1 against bg #2E3440.
+        -- Keep ghostty's config in sync.
         on_colors = function(colors)
-          colors.bg = '#141820' -- mb: primary editor background
-          colors.bg_dark = '#0f1115' -- ink: sidebar/statusline/float base
-          colors.bg_dark1 = '#1a1f2a' -- pub-dark: secondary panel layer
-          colors.bg_highlight = '#2a2e36' -- ink-2: cursorline/visual bg
-          colors.fg = '#E3EBF6' -- light: primary text
-          colors.fg_dark = '#8a919e' -- mute: secondary text
-          colors.fg_gutter = '#2a2e36' -- ink-2: line numbers recede
-          colors.comment = '#5a616d' -- ink-3
-          colors.dark3 = '#2a2e36' -- ink-2
-          colors.dark5 = '#8a919e' -- mute
-          colors.terminal_black = '#0f1115' -- ink
-          colors.blue = '#2a66c8' -- accent: keywords, primary UI accent
-          colors.blue0 = '#082748' -- mn: deep navy, muted blue accents
-          colors.blue1 = '#2A96D2' -- blue: types
-          colors.blue2 = '#2a66c8' -- accent
-          colors.blue5 = '#2A96D2' -- blue
-          colors.blue6 = '#E3EBF6' -- light: pale blue highlights
-          colors.blue7 = '#082748' -- mn
-          colors.cyan = '#2A96D2' -- blue (brand's own 'cyan' token is grey)
-          colors.teal = '#2A96D2' -- blue
-          colors.green = '#7bdcb5' -- light-green-cyan: strings
-          colors.green1 = '#7bdcb5'
-          colors.green2 = '#7bdcb5'
-          colors.yellow = '#c9a962' -- gold: constants/numbers
-          colors.orange = '#FF5214' -- orange
-          colors.red = '#cf2e2e' -- vivid-red: errors
-          colors.red1 = '#cf2e2e'
-          colors.magenta = '#9b51e0' -- vivid-purple
-          colors.magenta2 = '#9b51e0'
-          colors.purple = '#9b51e0'
+          colors.bg = '#2E3440'
+          colors.bg_dark = '#272C36'
+          colors.bg_dark1 = '#242832'
+          colors.bg_highlight = '#3B4252'
+          colors.bg_visual = '#434C5E'
+          colors.fg = '#ECEFF4'
+          colors.fg_dark = '#D8DEE9'
+          colors.fg_gutter = '#8791A8'
+          colors.comment = '#9DA7BD'
+          colors.dark3 = '#6B7790'
+          colors.dark5 = '#C0C8D8'
+          colors.terminal_black = '#3B4252'
+          colors.blue = '#81A1C1'
+          colors.blue0 = '#434C5E'
+          colors.blue1 = '#88C0D0'
+          colors.blue2 = '#81A1C1'
+          colors.blue5 = '#88C0D0'
+          colors.blue6 = '#ECEFF4'
+          colors.blue7 = '#434C5E'
+          colors.cyan = '#8FBCBB'
+          colors.teal = '#8FBCBB'
+          colors.green = '#A3BE8C'
+          colors.green1 = '#A3BE8C'
+          colors.green2 = '#A3BE8C'
+          colors.yellow = '#EBCB8B'
+          colors.orange = '#D08770'
+          colors.red = '#E08189'
+          colors.red1 = '#E08189'
+          colors.magenta = '#B48EAD'
+          colors.magenta2 = '#B48EAD'
+          colors.purple = '#B48EAD'
         end,
         on_highlights = function(hl, c) hl.EnvDisplayVirtualText = { fg = c.comment, italic = true } end,
       },
@@ -760,6 +756,13 @@ return env.module.register {
     vim.keymap.set('n', '<leader>J', '<C-w>J', { silent = true, desc = 'base.window_move_down' })
     vim.keymap.set('n', '<leader>K', '<C-w>K', { silent = true, desc = 'base.window_move_up' })
     vim.keymap.set('n', '<leader>L', '<C-w>L', { silent = true, desc = 'base.window_move_right' })
+
+    -- Move buffers between existing windows (lib/winmove.lua). Labels appear over the candidate
+    -- windows when more than one is possible; any other key cancels.
+    local winmove = require 'lib.winmove'
+    vim.keymap.set('n', '<leader>wb', winmove.put_to_picked, { silent = true, desc = 'base.window_put_buffer' })
+    vim.keymap.set('n', '<leader>wB', winmove.pull_from_picked, { silent = true, desc = 'base.window_pull_buffer' })
+    vim.keymap.set('n', '<leader>wx', winmove.swap_with_picked, { silent = true, desc = 'base.window_swap_buffer' })
 
     vim.keymap.set('n', '<leader>wd', '<C-w>c', { silent = true, desc = 'base.window_delete' })
     vim.keymap.set('n', '<leader>wo', '<C-w>o', { silent = true, desc = 'base.window_delete_others' })

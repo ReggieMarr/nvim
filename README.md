@@ -30,7 +30,8 @@ same file management (dired → oil.nvim), same org-mode workflow (org-mode → 
 │   │   ├── state.lua                 # Observable state model (providers → key/value store)
 │   │   ├── capabilities.lua          # Runtime extension registry (picker, notifier, etc.)
 │   │   ├── display.lua               # Display contribution registry
-│   │   └── articulation.lua          # Action registry (keymaps with module attribution)
+│   │   ├── articulation.lua          # Action registry (keymaps with module attribution)
+│   │   └── winmove.lua               # Move buffers between existing windows (SPC w b/B/x)
 │   ├── modules/
 │   │   ├── interface.lua             # UI: colorscheme, statusline, which-key, oil, snacks
 │   │   ├── introspection.lua         # Help/describe/inspect keymaps (SPC h, SPC i)
@@ -320,6 +321,9 @@ Leader: `SPC` · Local leader: `;` (org-mode buffer keymaps)
 | `SPC w v` | Split vertical |
 | `SPC w d` | Delete window |
 | `SPC w o` | Delete other windows |
+| `SPC w b` | Send this buffer to another window (labels appear when there are several) |
+| `SPC w B` | Bring another window's buffer into this window |
+| `SPC w x` | Swap buffers with another window |
 
 #### `SPC s` — Search
 

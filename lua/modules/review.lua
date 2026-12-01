@@ -61,14 +61,10 @@ local sync_timer = nil
 -- COMMENT SYSTEM
 -- ══════════════════════════════════════════════════════════════════════════
 
-local function timestamp()
-  return os.date '%Y-%m-%d %H:%M'
-end
+local function timestamp() return os.date '%Y-%m-%d %H:%M' end
 
 local function author()
-  if cached_author then
-    return cached_author
-  end
+  if cached_author then return cached_author end
   local git_user = vim.fn.systemlist('git config user.name')[1]
   if vim.v.shell_error == 0 and git_user and git_user ~= '' then
     cached_author = git_user
@@ -110,9 +106,7 @@ local function insert_comment(body)
 
   vim.api.nvim_buf_set_lines(0, row, row, false, lines)
   vim.api.nvim_win_set_cursor(0, { row + 2, 0 })
-  if not body then
-    vim.cmd 'startinsert!'
-  end
+  if not body then vim.cmd 'startinsert!' end
 end
 
 ---Insert a single-line review note at end of current line.
@@ -146,9 +140,7 @@ local function jump_comment(direction)
   local pats = { 'begin_review', 'REVIEW(', '<!-- REVIEW' }
   for _, pat in ipairs(pats) do
     local found = vim.fn.search(vim.fn.escape(pat, '/\\'), flags)
-    if found > 0 then
-      return
-    end
+    if found > 0 then return end
   end
   vim.notify('No more review comments ' .. direction, vim.log.levels.INFO)
 end
@@ -224,15 +216,7 @@ local function list_comments()
   local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
   local items = {}
   for i, line in ipairs(lines) do
-    if
-      line:match 'REVIEW'
-      and (
-        line:match 'begin_review'
-        or line:match '<!%-%- REVIEW'
-        or line:match 'REVIEW%('
-        or line:match '# REVIEW'
-      )
-    then
+    if line:match 'REVIEW' and (line:match 'begin_review' or line:match '<!%-%- REVIEW' or line:match 'REVIEW%(' or line:match '# REVIEW') then
       table.insert(items, {
         filename = vim.api.nvim_buf_get_name(0),
         lnum = i,
@@ -257,14 +241,14 @@ end
 ---@field ws_server table|nil  websocket.Server instance for heading-level sync
 ---@field port number          preview server port
 ---@field relay_port number    WebSocket relay port (port + 10000)
----@field url_base string      e.g. "http://localhost:8080"
+---@field url_base string      e.g. "http://localhost:8000"
 ---@field managed boolean      true if neovim started the preview server
 local preview = {
   task_id = nil,
   ws_server = nil,
-  port = 8080,
+  port = 8000,
   relay_port = 18080,
-  url_base = 'http://localhost:8080',
+  url_base = 'http://localhost:8000',
   managed = false,
 }
 
@@ -276,24 +260,18 @@ local function detect_preview_backend()
   local candidates = {
     {
       path = root .. '/tools/pages-preview.sh',
-      cmd = function(p)
-        return { 'bash', p, '--port', tostring(preview.port) }
-      end,
+      cmd = function(p) return { 'bash', p, '--port', tostring(preview.port) } end,
       name = 'Quartz (pages-preview.sh)',
     },
     {
       path = root .. '/tools/x7-forge/implementation/x7-tools/run.sh',
-      cmd = function(p)
-        return { 'bash', p, 'pages', 'preview' }
-      end,
+      cmd = function(p) return { 'bash', p, 'pages', 'preview' } end,
       name = 'x7-tools pages preview',
       env = { X7_NO_DOCKER = '1', X7_PROJECT_ROOT = root },
     },
     {
       path = root .. '/tools/x7-forge/tools/run.sh',
-      cmd = function(p)
-        return { 'bash', p, 'pages', 'preview' }
-      end,
+      cmd = function(p) return { 'bash', p, 'pages', 'preview' } end,
       name = 'x7-forge pages preview',
       env = { X7_NO_DOCKER = '1', X7_PROJECT_ROOT = root },
     },
@@ -415,13 +393,10 @@ local function start_preview()
   -- Also start the WebSocket relay for heading-level sync
   start_relay()
 
-  vim.defer_fn(function()
-    vim.ui.open(preview.url_base)
-  end, 2500)
+  vim.defer_fn(function() vim.ui.open(preview.url_base) end, 2500)
 
   vim.notify(
-    'review: started ' .. backend.name .. ' on port ' .. backend.port
-      .. (preview.ws_server and ' (ws relay :' .. preview.relay_port .. ')' or ''),
+    'review: started ' .. backend.name .. ' on port ' .. backend.port .. (preview.ws_server and ' (ws relay :' .. preview.relay_port .. ')' or ''),
     vim.log.levels.INFO
   )
 end
@@ -442,9 +417,7 @@ local function stop_preview()
 
   local overseer = require 'overseer'
   local task = overseer.get_task(preview.task_id)
-  if task and not task:is_complete() then
-    task:stop()
-  end
+  if task and not task:is_complete() then task:stop() end
   preview.task_id = nil
   preview.managed = false
   stop_relay()
@@ -461,11 +434,7 @@ local function attach_preview(port)
   preview.task_id = nil
   -- Start WebSocket relay for heading-level sync even with external server
   start_relay()
-  vim.notify(
-    'review: attached to http://localhost:' .. port
-      .. (preview.ws_server and ' (ws relay :' .. preview.relay_port .. ')' or ''),
-    vim.log.levels.INFO
-  )
+  vim.notify('review: attached to http://localhost:' .. port .. (preview.ws_server and ' (ws relay :' .. preview.relay_port .. ')' or ''), vim.log.levels.INFO)
 end
 
 -- ══════════════════════════════════════════════════════════════════════════
@@ -506,9 +475,7 @@ local function get_heading_index()
   local bufnr = vim.api.nvim_get_current_buf()
   local tick = vim.api.nvim_buf_get_changedtick(bufnr)
   local cached = heading_cache[bufnr]
-  if cached and cached.tick == tick then
-    return cached.headings
-  end
+  if cached and cached.tick == tick then return cached.headings end
 
   local ft = vim.bo[bufnr].filetype
   local pat
@@ -525,9 +492,7 @@ local function get_heading_index()
   local headings = {}
   for i, line in ipairs(lines) do
     local heading = line:match(pat)
-    if heading then
-      headings[#headings + 1] = { row = i, slug = slugify(heading) }
-    end
+    if heading then headings[#headings + 1] = { row = i, slug = slugify(heading) } end
   end
 
   heading_cache[bufnr] = { tick = tick, headings = headings }
@@ -541,9 +506,7 @@ end
 local function nearest_heading_slug()
   local row = vim.api.nvim_win_get_cursor(0)[1]
   local headings = get_heading_index()
-  if #headings == 0 then
-    return nil
-  end
+  if #headings == 0 then return nil end
 
   -- Binary search: find the last heading with row <= cursor row
   local lo, hi = 1, #headings
@@ -574,23 +537,19 @@ local docs_root_cache = {}
 local function get_docs_root(root)
   -- Manual override takes priority (not cached — can change at runtime)
   local override = env.state.get 'workspace.docs_root'
-  if override then
-    return override
-  end
+  if override then return override end
 
   root = root or env.state.get 'workspace.root' or vim.fn.getcwd()
 
   -- Cache hit
-  if docs_root_cache[root] then
-    return docs_root_cache[root]
-  end
+  if docs_root_cache[root] then return docs_root_cache[root] end
 
   -- Search in priority order: most specific first
   local candidates = {
-    'documentation/content',  -- x7-cavorite layout
-    'documentation',          -- x7-wiki layout
-    'docs',                   -- generic
-    'content',                -- Hugo/Quartz direct
+    'documentation/content', -- x7-cavorite layout
+    'documentation', -- x7-wiki layout
+    'docs', -- generic
+    'content', -- Hugo/Quartz direct
   }
   local result = 'documentation' -- fallback
   for _, candidate in ipairs(candidates) do
@@ -617,15 +576,11 @@ end
 ---@return string|nil reason  human-readable failure reason
 local function validate_sync_target()
   local ft = vim.bo.filetype
-  if ft ~= 'org' and ft ~= 'markdown' and ft ~= 'quarto' then
-    return false, 'buffer filetype is "' .. ft .. '", not org/markdown/quarto'
-  end
+  if ft ~= 'org' and ft ~= 'markdown' and ft ~= 'quarto' then return false, 'buffer filetype is "' .. ft .. '", not org/markdown/quarto' end
 
   local file = vim.fn.expand '%:p'
   local full_docs = get_full_docs_root()
-  if not vim.startswith(file, full_docs) then
-    return false, 'file is outside docs root (' .. get_docs_root() .. '/)'
-  end
+  if not vim.startswith(file, full_docs) then return false, 'file is outside docs root (' .. get_docs_root() .. '/)' end
 
   return true, nil
 end
@@ -638,17 +593,13 @@ local function file_to_url_path()
   -- 1. Buffer-local override
   if vim.b.review_path_map then
     local result = vim.b.review_path_map(file)
-    if result then
-      return result
-    end
+    if result then return result end
   end
 
   -- 2. Global/project override
   if vim.g.review_path_map then
     local result = vim.g.review_path_map(file)
-    if result then
-      return result
-    end
+    if result then return result end
   end
 
   -- 3. Built-in: strip full_docs_root, strip extension, lowercase
@@ -692,10 +643,7 @@ local function sync_browser(opts)
   opts = opts or {}
 
   if preview.url_base == '' then
-    vim.notify(
-      'review: no preview attached.\n' .. 'Use SPC d p to start, or :ReviewAttach <port> for external server.',
-      vim.log.levels.WARN
-    )
+    vim.notify('review: no preview attached.\n' .. 'Use SPC d p to start, or :ReviewAttach <port> for external server.', vim.log.levels.WARN)
     return
   end
 
@@ -713,9 +661,7 @@ local function sync_browser(opts)
   local path = file_to_url_path()
   local slug = nearest_heading_slug()
   local url = preview.url_base .. path
-  if slug then
-    url = url .. '#' .. slug
-  end
+  if slug then url = url .. '#' .. slug end
 
   if opts.heading_only then
     -- Heading-level: push via WebSocket, no focus steal
@@ -740,11 +686,7 @@ local function toggle_auto_sync()
 
   if auto_sync_enabled then
     if preview.url_base == '' then
-      vim.notify(
-        'review: cannot enable auto-sync -- no preview attached.\n'
-          .. 'Use SPC d p to start, or :ReviewAttach <port> first.',
-        vim.log.levels.WARN
-      )
+      vim.notify('review: cannot enable auto-sync -- no preview attached.\n' .. 'Use SPC d p to start, or :ReviewAttach <port> first.', vim.log.levels.WARN)
       auto_sync_enabled = false
       return
     end
@@ -761,18 +703,14 @@ local function toggle_auto_sync()
       group = auto_sync_augroup,
       pattern = { '*.org', '*.md', '*.markdown', '*.qmd' },
       callback = function()
-        if not auto_sync_enabled then
-          return
-        end
+        if not auto_sync_enabled then return end
         local bufnr = vim.api.nvim_get_current_buf()
         -- Clear caches for the new buffer
         last_synced_slug[bufnr] = nil
         warned_bufs[bufnr] = nil
         -- Debounce page-level sync (push only, no xdg-open)
         vim.defer_fn(function()
-          if auto_sync_enabled then
-            sync_browser { heading_only = false, push_only = true }
-          end
+          if auto_sync_enabled then sync_browser { heading_only = false, push_only = true } end
         end, 300)
       end,
     })
@@ -785,9 +723,7 @@ local function toggle_auto_sync()
       group = auto_sync_augroup,
       pattern = { '*.org', '*.md', '*.markdown', '*.qmd' },
       callback = function()
-        if not auto_sync_enabled then
-          return
-        end
+        if not auto_sync_enabled then return end
 
         -- Quick check: same heading as last sync? (O(log N) with cache)
         local bufnr = vim.api.nvim_get_current_buf()
@@ -799,17 +735,13 @@ local function toggle_auto_sync()
         -- Heading changed: start/restart 500ms debounce.
         -- Capture the slug now so the timer callback doesn't need to
         -- recompute it (avoids a redundant second call).
-        if sync_timer then
-          vim.fn.timer_stop(sync_timer)
-        end
+        if sync_timer then vim.fn.timer_stop(sync_timer) end
 
         local pending_slug = slug
         sync_timer = vim.fn.timer_start(500, function()
           sync_timer = nil
           last_synced_slug[bufnr] = pending_slug
-          vim.schedule(function()
-            sync_browser { heading_only = true }
-          end)
+          vim.schedule(function() sync_browser { heading_only = true } end)
         end)
       end,
     })
@@ -879,21 +811,14 @@ local function re_export(current_only)
 
   local overseer = require 'overseer'
   local task = overseer.new_task {
-    name = string.format(
-      '%s re-export%s',
-      '\xF0\x9F\x94\x84',
-      current_only and ' (' .. vim.fn.expand '%:t' .. ')' or ' (all)'
-    ),
+    name = string.format('%s re-export%s', '\xF0\x9F\x94\x84', current_only and ' (' .. vim.fn.expand '%:t' .. ')' or ' (all)'),
     cmd = cmd,
     cwd = root,
     env = { X7_NO_DOCKER = '1', X7_PROJECT_ROOT = root },
     components = { 'default', { 'on_output_quickfix', open = false } },
   }
   task:start()
-  vim.notify(
-    'review: re-exporting ' .. (current_only and vim.fn.expand '%:t' or 'all docs'),
-    vim.log.levels.INFO
-  )
+  vim.notify('review: re-exporting ' .. (current_only and vim.fn.expand '%:t' or 'all docs'), vim.log.levels.INFO)
 end
 
 -- ── Highlight review comments ───────────────────────────────────────────
@@ -929,11 +854,9 @@ return env.module.register {
     ----------------------------------------------------------------
 
     local ok_wk, wk = pcall(require, 'which-key')
-    if ok_wk then
-      wk.add {
-        { '<leader>D', group = 'review' },
-      }
-    end
+    if ok_wk then wk.add {
+      { '<leader>D', group = 'review' },
+    } end
 
     ----------------------------------------------------------------
     -- Preview management (SPC d p / SPC d P / SPC d o)
@@ -984,16 +907,12 @@ return env.module.register {
     -- Re-export (SPC d e / SPC d E)
     ----------------------------------------------------------------
 
-    vim.keymap.set('n', '<leader>De', function()
-      re_export(true)
-    end, {
+    vim.keymap.set('n', '<leader>De', function() re_export(true) end, {
       desc = 'review.re_export_current',
       silent = true,
     })
 
-    vim.keymap.set('n', '<leader>DE', function()
-      re_export(false)
-    end, {
+    vim.keymap.set('n', '<leader>DE', function() re_export(false) end, {
       desc = 'review.re_export_all',
       silent = true,
     })
@@ -1036,16 +955,12 @@ return env.module.register {
     -- Comment navigation (]r / [r)
     ----------------------------------------------------------------
 
-    vim.keymap.set('n', ']r', function()
-      jump_comment 'next'
-    end, {
+    vim.keymap.set('n', ']r', function() jump_comment 'next' end, {
       desc = 'review.next_comment',
       silent = true,
     })
 
-    vim.keymap.set('n', '[r', function()
-      jump_comment 'prev'
-    end, {
+    vim.keymap.set('n', '[r', function() jump_comment 'prev' end, {
       desc = 'review.prev_comment',
       silent = true,
     })
@@ -1110,17 +1025,13 @@ return env.module.register {
       preview.managed = false
       preview.task_id = nil
       stop_relay()
-      if auto_sync_enabled then
-        toggle_auto_sync()
-      end
+      if auto_sync_enabled then toggle_auto_sync() end
       vim.notify('review: detached', vim.log.levels.INFO)
     end, {
       desc = 'Detach from preview server (stop sync, keep server running)',
     })
 
-    vim.api.nvim_create_user_command('ReviewComment', function(opts)
-      insert_comment(opts.args ~= '' and opts.args or nil)
-    end, {
+    vim.api.nvim_create_user_command('ReviewComment', function(opts) insert_comment(opts.args ~= '' and opts.args or nil) end, {
       nargs = '?',
       desc = 'Insert a review comment (optional body text)',
     })
@@ -1149,9 +1060,7 @@ return env.module.register {
       desc = 'Get or set the preview server port',
     })
 
-    vim.api.nvim_create_user_command('ReviewExport', function(opts)
-      re_export(not opts.bang)
-    end, {
+    vim.api.nvim_create_user_command('ReviewExport', function(opts) re_export(not opts.bang) end, {
       bang = true,
       desc = 'Re-export current file (or all with !) via x7-tools pages prepare',
     })
@@ -1174,9 +1083,7 @@ return env.module.register {
 
     vim.api.nvim_create_autocmd('VimLeavePre', {
       group = vim.api.nvim_create_augroup('review_cleanup', { clear = true }),
-      callback = function()
-        stop_relay()
-      end,
+      callback = function() stop_relay() end,
     })
   end,
 
